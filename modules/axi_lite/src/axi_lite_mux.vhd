@@ -112,7 +112,9 @@ begin
 
     if let_b_through then
       if write_slave_select = slave_decode_error_idx then
-        axi_lite_s2m.write.b <= (valid => '1', resp => axi_lite_resp_decerr);
+        -- Like any other slave, wait for the W transaction before asserting BVALID.
+        -- The AW transaction is always done by then, since AWREADY is high from the first cycle.
+        axi_lite_s2m.write.b <= (valid => not let_w_through, resp => axi_lite_resp_decerr);
       else
         axi_lite_s2m.write.b <= axi_lite_s2m_vec(write_slave_select).write.b;
       end if;
