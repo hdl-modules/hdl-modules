@@ -192,26 +192,34 @@ begin
       check_bfm(net=>net, address=>base_addresses(1), data=>data);
 
     elsif run("write_to_non_existent_slave_base_address") then
-      hardcoded_address := x"0003_4000";
-      write_bfm(
-        net=>net,
-        address=>hardcoded_address,
-        data=>x"0102_0304",
-        response=>axi_resp_decerr
-      );
+      for word_idx in 0 to num_words - 1 loop
+        hardcoded_address := x"0003_4000";
+        write_bfm(
+          net=>net,
+          address=>hardcoded_address,
+          data=>x"0102_0304",
+          response=>axi_resp_decerr
+        );
 
-      data := rnd.RandSLV(data'length);
-      set_expected_word(memory(0), bank_address(slave_index=>0, word_index=>0), data);
-      write_bfm(net=>net, address=>base_addresses(0), data=>data);
+        address := bank_address(slave_index=>0, word_index=>word_idx);
+        data := rnd.RandSLV(data'length);
+        set_expected_word(memory(0), address, data);
+        write_bfm(net=>net, address=>to_unsigned(address, addr_width), data=>data);
 
-      hardcoded_address := x"0003_5000";
-      write_bfm(
-        net=>net, address=>hardcoded_address, data=>x"0102_0304", response=>axi_resp_decerr
-      );
+        hardcoded_address := x"0003_5000";
+        write_bfm(
+          net=>net, address=>hardcoded_address, data=>x"0102_0304", response=>axi_resp_decerr
+        );
 
-      data := rnd.RandSLV(data'length);
-      set_expected_word(memory(1), bank_address(slave_index=>1, word_index=>0), data);
-      write_bfm(net=>net, address=>base_addresses(1), data=>data);
+        address := bank_address(slave_index=>1, word_index=>word_idx);
+        data := rnd.RandSLV(data'length);
+        set_expected_word(memory(1), address, data);
+        write_bfm(net=>net, address=>to_unsigned(address, addr_width), data=>data);
+      end loop;
+      wait_for_idle;
+
+      check_expected_was_written(memory(0));
+      check_expected_was_written(memory(1));
     end if;
 
 
@@ -226,6 +234,8 @@ begin
   ------------------------------------------------------------------------------
   axi_lite_master_inst : entity bfm.axi_lite_master_bfm
     generic map (
+      -- Stall more than default, so that it is probable that W arrives after the AW transaction.
+      w_stall_config => (stall_probability => 0.5, min_stall_cycles => 1, max_stall_cycles => 10),
       drive_invalid_value => '0'
     )
     port map (
